@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../main.dart';
 import '../models/order.dart';
 import '../services/database_service.dart';
 import '../services/image_storage_service.dart';
@@ -184,157 +185,170 @@ class _AddOrderScreenState extends State<AddOrderScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DropdownButtonFormField<OrderPlatform>(
-              initialValue: _platform,
-              decoration: const InputDecoration(
-                labelText: 'Platform',
-                border: OutlineInputBorder(),
-              ),
-              items: OrderPlatform.values
-                  .map(
-                    (p) => DropdownMenuItem(
-                      value: p,
-                      child: Text(p.label),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _platform = value);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: _pickDate,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Order Date',
-                        border: OutlineInputBorder(),
-                        suffixIcon: Icon(Icons.calendar_today),
-                      ),
-                      child: Text(formatDateYmd(_orderDate)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _priceController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+            SoftCard(
+              child: Column(
+                children: [
+                  DropdownButtonFormField<OrderPlatform>(
+                    initialValue: _platform,
                     decoration: const InputDecoration(
-                      labelText: 'Price',
-                      hintText: '0.00',
-                      border: OutlineInputBorder(),
+                      labelText: 'Platform',
+                    ),
+                    items: OrderPlatform.values
+                        .map(
+                          (p) => DropdownMenuItem(
+                            value: p,
+                            child: Text(p.label),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _platform = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: _pickDate,
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Order Date',
+                              suffixIcon: Icon(Icons.calendar_today),
+                            ),
+                            child: Text(formatDateYmd(_orderDate)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _priceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Price',
+                            hintText: '0.00',
+                          ),
+                          validator: (value) {
+                            final trimmed = value?.trim() ?? '';
+                            if (trimmed.isEmpty) return 'Enter price';
+                            final parsed = double.tryParse(trimmed);
+                            if (parsed == null || parsed < 0) {
+                              return 'Invalid price';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _chinaTrackingController,
+                    maxLength: 50,
+                    decoration: const InputDecoration(
+                      labelText: 'China Tracking Number *',
+                      hintText: 'Required',
+                      counterText: '',
                     ),
                     validator: (value) {
-                      final trimmed = value?.trim() ?? '';
-                      if (trimmed.isEmpty) return 'Enter price';
-                      final parsed = double.tryParse(trimmed);
-                      if (parsed == null || parsed < 0) {
-                        return 'Invalid price';
+                      if (value == null || value.trim().isEmpty) {
+                        return 'China tracking number is required';
                       }
                       return null;
                     },
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _chinaTrackingController,
-              maxLength: 50,
-              decoration: const InputDecoration(
-                labelText: 'China Tracking Number *',
-                hintText: 'Required',
-                counterText: '',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'China tracking number is required';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _forwarderTrackingController,
-              maxLength: 50,
-              decoration: const InputDecoration(
-                labelText: 'Forwarder Tracking Number (Optional)',
-                counterText: '',
-                border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _forwarderTrackingController,
+                    maxLength: 50,
+                    decoration: const InputDecoration(
+                      labelText: 'Forwarder Tracking Number (Optional)',
+                      counterText: '',
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
-            Text(
+            const Text(
               'Order Screenshot',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: PokoColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
-            if (hasScreenshot)
-              Stack(
-                children: [
-                  GestureDetector(
-                    onTap: () => showFullScreenImage(
-                      context,
-                      _screenshotPath!,
-                      title: 'Order Screenshot',
+            SoftCard(
+              child: hasScreenshot
+                  ? Stack(
+                      children: [
+                        GestureDetector(
+                          onTap: () => showFullScreenImage(
+                            context,
+                            _screenshotPath!,
+                            title: 'Order Screenshot',
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.file(
+                              File(_screenshotPath!),
+                              height: 180,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: CircleIconButton(
+                            icon: Icons.delete_outline,
+                            iconColor: Colors.redAccent,
+                            onTap: () {
+                              setState(() => _screenshotPath = null);
+                            },
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _pickScreenshot(ImageSource.gallery),
+                            icon: const Icon(Icons.photo_library_outlined),
+                            label: const Text('Gallery'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _pickScreenshot(ImageSource.camera),
+                            icon: const Icon(Icons.camera_alt_outlined),
+                            label: const Text('Camera'),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.file(
-                        File(_screenshotPath!),
-                        height: 180,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: IconButton.filled(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () {
-                        setState(() => _screenshotPath = null);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            if (!hasScreenshot)
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickScreenshot(ImageSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Gallery'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickScreenshot(ImageSource.camera),
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: const Text('Camera'),
-                    ),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'Items',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PokoColors.textPrimary,
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _addItemRow,
@@ -344,44 +358,49 @@ class _AddOrderScreenState extends State<AddOrderScreen> {
               ],
             ),
             const SizedBox(height: 4),
-            for (var i = 0; i < _itemRows.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _itemRows[i].nameController,
-                        decoration: InputDecoration(
-                          labelText: 'Item ${i + 1}',
-                          isDense: true,
-                          border: const OutlineInputBorder(),
-                        ),
+            SoftCard(
+              child: Column(
+                children: [
+                  for (var i = 0; i < _itemRows.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          bottom: i == _itemRows.length - 1 ? 0 : 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: _itemRows[i].nameController,
+                              decoration: InputDecoration(
+                                labelText: 'Item ${i + 1}',
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 1,
+                            child: TextFormField(
+                              controller: _itemRows[i].qtyController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Qty',
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          if (_itemRows.length > 1)
+                            IconButton(
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: () => _removeItemRow(i),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 1,
-                      child: TextFormField(
-                        controller: _itemRows[i].qtyController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Qty',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    if (_itemRows.length > 1)
-                      IconButton(
-                        icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () => _removeItemRow(i),
-                      ),
-                  ],
-                ),
+                ],
               ),
+            ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _isSaving ? null : _saveOrder,

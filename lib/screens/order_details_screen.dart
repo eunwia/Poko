@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../main.dart';
 import '../models/order.dart';
 import '../services/database_service.dart';
 import '../widgets/status_badges.dart';
@@ -143,17 +144,19 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Failed to load order:\n$_errorMessage',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _loadOrder,
-                  child: const Text('Retry'),
-                ),
-              ],
+            child: SoftCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Failed to load order:\n$_errorMessage',
+                      textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _loadOrder,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -180,222 +183,389 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         screenshotFile != null && screenshotFile.existsSync();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${order.platform.label} Order'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit Order',
-            onPressed: _openEditOrder,
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete Order',
-            onPressed: _confirmDelete,
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      BadgeChip(
-                        label: order.platform.label,
-                        color: platformColor(order.platform),
+                      GestureDetector(
+                        onTap: hasScreenshot
+                            ? () => showFullScreenImage(
+                                  context,
+                                  order.screenshotPath!,
+                                  title: 'Order Screenshot',
+                                )
+                            : null,
+                        child: Container(
+                          height: 200,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            gradient: hasScreenshot
+                                ? null
+                                : const LinearGradient(
+                                    colors: [
+                                      Color(0xFFC8F3E1),
+                                      Color(0xFFE7FAF2),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                          ),
+                          child: hasScreenshot
+                              ? Image.file(screenshotFile, fit: BoxFit.cover)
+                              : const Center(
+                                  child: Icon(
+                                    Icons.inventory_2_rounded,
+                                    size: 64,
+                                    color: PokoColors.mintPrimary,
+                                  ),
+                                ),
+                        ),
                       ),
-                      Text(
-                        '${formatDateYmd(order.orderDate)}  •  ${order.price.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      Positioned(
+                        top: 12,
+                        left: 16,
+                        right: 16,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            CircleIconButton(
+                              icon: Icons.arrow_back_ios_new_rounded,
+                              tooltip: 'Back',
+                              onTap: () => Navigator.of(context).pop(),
+                            ),
+                            Row(
+                              children: [
+                                CircleIconButton(
+                                  icon: Icons.edit_outlined,
+                                  tooltip: 'Edit Order',
+                                  onTap: _openEditOrder,
+                                ),
+                                const SizedBox(width: 8),
+                                CircleIconButton(
+                                  icon: Icons.delete_outline,
+                                  tooltip: 'Delete Order',
+                                  iconColor: Colors.redAccent,
+                                  onTap: _confirmDelete,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<OrderStatus>(
-                    initialValue: order.status,
-                    decoration: const InputDecoration(
-                      labelText: 'Order Status (Manual Update)',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: OrderStatus.values
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s,
-                            child: Text(s.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null && value != order.status) {
-                        _updateStatus(value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _TrackingRow(
-                    label: 'China Tracking',
-                    value: order.chinaTrackingNumber,
-                    onCopy: () => _copyTracking(
-                      'China tracking',
-                      order.chinaTrackingNumber,
-                    ),
-                  ),
-                  if (hasForwarder) ...[
-                    const SizedBox(height: 6),
-                    _TrackingRow(
-                      label: 'Forwarder Tracking',
-                      value: order.forwarderTrackingNumber!,
-                      onCopy: () => _copyTracking(
-                        'Forwarder tracking',
-                        order.forwarderTrackingNumber!,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _openArrivalCheck,
-            icon: const Icon(Icons.fact_check_outlined),
-            label: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Arrival Check'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Tracking Result (17TRACK)',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          if (hasForwarder)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('China Tracking')),
-                  ButtonSegment(value: true, label: Text('Forwarder')),
-                ],
-                selected: {_trackForwarder},
-                onSelectionChanged: (selection) {
-                  setState(() => _trackForwarder = selection.first);
-                },
-              ),
-            ),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: TrackingWebView(
-              trackingNumber: activeTrackingNumber,
-              height: 540,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Ordered Items (${order.items.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Column(
-              children: [
-                for (var i = 0; i < order.items.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  ListTile(
-                    title: Text(order.items[i].name),
-                    subtitle: Text('Qty: ${order.items[i].quantity}'),
-                    trailing: BadgeChip(
-                      label: order.items[i].checkStatus.label,
-                      color: itemCheckColor(order.items[i].checkStatus),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (hasScreenshot) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Order Screenshot',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () => showFullScreenImage(
-                context,
-                order.screenshotPath!,
-                title: 'Order Screenshot',
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.file(
-                  screenshotFile,
-                  height: 200,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-          ],
-          if (order.refundNote.isNotEmpty ||
-              order.proofPhotoPaths.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Arrival Check Notes & Proof',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            if (order.refundNote.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(order.refundNote),
-                ),
-              ),
-            if (order.proofPhotoPaths.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 100,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: order.proofPhotoPaths.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final path = order.proofPhotoPaths[index];
-                    final file = File(path);
-                    if (!file.existsSync()) return const SizedBox.shrink();
-                    return GestureDetector(
-                      onTap: () => showFullScreenImage(
-                        context,
-                        path,
-                        title: 'Proof Photo ${index + 1}',
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          file,
-                          width: 100,
-                          height: 100,
-                          fit: BoxFit.cover,
+                  Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: SoftCard(
+                        borderRadius: 22,
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      BadgeChip(
+                                        label: order.platform.label,
+                                        color: platformColor(order.platform),
+                                      ),
+                                      BadgeChip(
+                                        label: order.status.label,
+                                        color: statusColor(order.status),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    order.chinaTrackingNumber,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: PokoColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Ordered ${formatDateYmd(order.orderDate)}  •  ${order.items.length} item(s)',
+                                    style: const TextStyle(
+                                      color: PokoColors.textSecondary,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: PokoColors.coralAccent,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Text(
+                                order.price.toStringAsFixed(2),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SoftCard(
+                          child: Column(
+                            children: [
+                              DropdownButtonFormField<OrderStatus>(
+                                initialValue: order.status,
+                                decoration: const InputDecoration(
+                                  labelText: 'Order Status (Manual Update)',
+                                ),
+                                items: OrderStatus.values
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s.label),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value != null && value != order.status) {
+                                    _updateStatus(value);
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              _TrackingRow(
+                                label: 'China Tracking',
+                                value: order.chinaTrackingNumber,
+                                onCopy: () => _copyTracking(
+                                  'China tracking',
+                                  order.chinaTrackingNumber,
+                                ),
+                              ),
+                              if (hasForwarder) ...[
+                                const Divider(height: 16),
+                                _TrackingRow(
+                                  label: 'Forwarder Tracking',
+                                  value: order.forwarderTrackingNumber!,
+                                  onCopy: () => _copyTracking(
+                                    'Forwarder tracking',
+                                    order.forwarderTrackingNumber!,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Tracking Result (17TRACK)',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: PokoColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (hasForwarder)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: SegmentedButton<bool>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text('China Tracking'),
+                                ),
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text('Forwarder'),
+                                ),
+                              ],
+                              selected: {_trackForwarder},
+                              onSelectionChanged: (selection) {
+                                setState(
+                                    () => _trackForwarder = selection.first);
+                              },
+                            ),
+                          ),
+                        SoftCard(
+                          padding: EdgeInsets.zero,
+                          borderRadius: 20,
+                          child: TrackingWebView(
+                            trackingNumber: activeTrackingNumber,
+                            height: 540,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'Ordered Items (${order.items.length})',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: PokoColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SoftCard(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < order.items.length; i++) ...[
+                                if (i > 0) const Divider(height: 1),
+                                ListTile(
+                                  title: Text(
+                                    order.items[i].name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle:
+                                      Text('Qty: ${order.items[i].quantity}'),
+                                  trailing: BadgeChip(
+                                    label: order.items[i].checkStatus.label,
+                                    color: itemCheckColor(
+                                        order.items[i].checkStatus),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (order.refundNote.isNotEmpty ||
+                            order.proofPhotoPaths.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          const Text(
+                            'Arrival Check Notes & Proof',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: PokoColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (order.refundNote.isNotEmpty)
+                            SoftCard(
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: Text(order.refundNote),
+                              ),
+                            ),
+                          if (order.proofPhotoPaths.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              height: 100,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: order.proofPhotoPaths.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (context, index) {
+                                  final path = order.proofPhotoPaths[index];
+                                  final file = File(path);
+                                  if (!file.existsSync()) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return GestureDetector(
+                                    onTap: () => showFullScreenImage(
+                                      context,
+                                      path,
+                                      title: 'Proof Photo ${index + 1}',
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Image.file(
+                                        file,
+                                        width: 100,
+                                        height: 100,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              decoration: BoxDecoration(
+                color: PokoColors.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: PokoColors.mintSoft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.copy_rounded,
+                        color: PokoColors.mintPrimary,
+                      ),
+                      tooltip: 'Copy Active Tracking',
+                      onPressed: () => _copyTracking(
+                        _trackForwarder && hasForwarder
+                            ? 'Forwarder tracking'
+                            : 'China tracking',
+                        activeTrackingNumber,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _openArrivalCheck,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14),
+                        child: Text('Arrival Check'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
@@ -422,17 +592,28 @@ class _TrackingRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: Theme.of(context).textTheme.labelSmall,
+                style: const TextStyle(
+                  color: PokoColors.textSecondary,
+                  fontSize: 12,
+                ),
               ),
+              const SizedBox(height: 2),
               SelectableText(
                 value,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: PokoColors.textPrimary,
+                ),
               ),
             ],
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.copy, size: 20),
+          icon: const Icon(
+            Icons.copy_rounded,
+            size: 20,
+            color: PokoColors.mintPrimary,
+          ),
           tooltip: 'Copy $label',
           onPressed: onCopy,
         ),

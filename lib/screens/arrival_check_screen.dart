@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../main.dart';
 import '../models/order.dart';
 import '../services/database_service.dart';
 import '../services/image_storage_service.dart';
@@ -125,21 +126,22 @@ class _ArrivalCheckScreenState extends State<ArrivalCheckScreen> {
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < _items.length; i++)
-            Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SoftCard(
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '${_items[i].name} (Qty: ${_items[i].quantity})',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         fontSize: 15,
+                        color: PokoColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -150,6 +152,9 @@ class _ArrivalCheckScreenState extends State<ArrivalCheckScreen> {
                             selected: _items[i].checkStatus == choice,
                             selectedColor:
                                 itemCheckColor(choice).withValues(alpha: 0.2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                             onSelected: (selected) {
                               setState(() {
                                 _items[i] = _items[i].copyWith(
@@ -263,7 +268,6 @@ class _ArrivalCheckScreenState extends State<ArrivalCheckScreen> {
             decoration: const InputDecoration(
               labelText: 'Refund / Problem Note',
               hintText: 'Describe missing, wrong, or damaged items...',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 20),
