@@ -1,34 +1,45 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'package:poko/main.dart';
+import 'package:poko/models/order.dart';
 
 void main() {
-  testWidgets('Tracking screen renders input field and Track button',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: Padding(
-            padding: EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    decoration: InputDecoration(labelText: 'Tracking number'),
-                  ),
-                ),
-                SizedBox(width: 8),
-                FilledButton(onPressed: null, child: Text('Track')),
-              ],
-            ),
-          ),
-        ),
-      ),
+  test('OrderRecord and OrderItem map round-trip', () {
+    final now = DateTime(2026, 12, 22);
+    final item = const OrderItem(
+      id: 1,
+      orderId: 10,
+      name: 'Phone Case',
+      quantity: 2,
+      checkStatus: ItemCheckStatus.complete,
     );
 
-    expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('Track'), findsOneWidget);
-    expect(PokoApp, isNotNull);
+    final order = OrderRecord(
+      id: 10,
+      platform: OrderPlatform.shopee,
+      orderDate: now,
+      price: 25.50,
+      chinaTrackingNumber: 'YT1234567890',
+      forwarderTrackingNumber: 'FWD987654',
+      status: OrderStatus.arrivedNotChecked,
+      refundNote: 'All good',
+      items: [item],
+      proofPhotoPaths: const ['/tmp/proof1.jpg'],
+      createdAt: now,
+    );
+
+    final map = order.toMap();
+    final restored = OrderRecord.fromMap(
+      map,
+      items: [OrderItem.fromMap(item.toMap(10))],
+      proofPhotoPaths: order.proofPhotoPaths,
+    );
+
+    expect(restored.platform, OrderPlatform.shopee);
+    expect(restored.chinaTrackingNumber, 'YT1234567890');
+    expect(restored.forwarderTrackingNumber, 'FWD987654');
+    expect(restored.status, OrderStatus.arrivedNotChecked);
+    expect(restored.items.single.name, 'Phone Case');
+    expect(restored.items.single.quantity, 2);
+    expect(restored.items.single.checkStatus, ItemCheckStatus.complete);
   });
 }
